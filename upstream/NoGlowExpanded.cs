@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Reflection;
 using BepInEx.Configuration;
 using BepInEx.Logging;
 using HarmonyLib;
@@ -9,79 +8,20 @@ using UnityEngine;
 
 namespace Pechyvo.NoGlowExpanded
 {
-    internal static class NoGlowExpanded
+    internal static partial class NoGlowExpanded
     {
-        private const string Section = "Extra gear effects";
-        private static ConfigEntry<string> _lights = null!;
+       private static ConfigEntry<string> _lights = null!;
         private static ConfigEntry<string> _particles = null!;
         private static ConfigEntry<string> _emission = null!;
         private static ConfigEntry<bool> _defaultLights = null!;
         private static ConfigEntry<bool> _defaultParticles = null!;
         private static ConfigEntry<bool> _defaultEmission = null!;
-        private static ConfigEntry<bool>? _hideForgeGlow;
-        private const string ForgeGlowName = "UpgraderGlow";
-        private static readonly HashSet<GameObject> HiddenForgeGlows = new();
         private enum DiagnosticLevel { Off, Basic, Verbose }
         private static ConfigEntry<DiagnosticLevel>? _loggingLevel;
         internal static bool BasicLoggingEnabled => _loggingLevel?.Value is DiagnosticLevel.Basic or DiagnosticLevel.Verbose;
         internal static bool VerboseLoggingEnabled => _loggingLevel?.Value == DiagnosticLevel.Verbose;
-        private const string DyrnwynPrefab = "SwordDyrnwyn";
-        private const string LegacyDyrnwynPrefab = "SwordIronFire";
         private static readonly Dictionary<Renderer, Material[]> OriginalMaterials = new();
         private static readonly Dictionary<Material, Material> MutedMaterials = new();
-        private static readonly Dictionary<string, string> EmissionRenderers = new(StringComparer.Ordinal)
-        {
-            [DyrnwynPrefab] = "default",
-            ["StaffFireball"] = "default (1)",
-            ["StaffIceShards"] = "default (1)",
-            ["StaffShield"] = "default",
-            ["StaffSkeleton"] = "fi_vil_combs_props_bone_skull",
-            ["BattleaxeCrystal"] = "default",
-            ["MeadFrostResist"] = "default",
-            ["MeadEitrMinor"] = "potion",
-            ["MeadStaminaLingering"] = "potion",
-            ["AncientSeed"] = "model",
-            ["DragonEgg"] = "model",
-            ["BattleaxeSkullSplittur"] = "battleaxe"
-        };
-        private const string GaldrTable = "piece_magetable";
-        private const string JotunPuffs = "Pickable_Mushroom_JotunPuffs";
-        private const string Magecap = "Pickable_Mushroom_Magecap";
-        private const string Thistle = "Pickable_Thistle";
-        private const string YellowMushroom = "Pickable_Mushroom_yellow";
-        private const string ArtisanTable = "piece_artisanstation";
-        private static readonly Dictionary<string, string> WorldEmissionRenderers = new(StringComparer.Ordinal)
-        {
-            [YellowMushroom] = "visual"
-        };
-        private static bool IsWorldObject(string prefab) => prefab is GaldrTable or JotunPuffs or Magecap
-            or Thistle or YellowMushroom or ArtisanTable;
-        private static readonly HashSet<string> LightlessGear = new(StringComparer.Ordinal)
-        {
-            "StaffShield", "BombBile", "BombLava", "BombDynamite", "BombBlob_Frost", "MaceSilver", "CapeFeather", "SwordCheat", "BloodGoldKey"
-        };
-        private static readonly (string Prefab, string Token, string Name, string Category)[] EarlierGear =
-        {
-            ("MeadStaminaMinor", "mead_stamina_minor", "Minor Stamina Mead", "Meadows - Consumables"),
-            (YellowMushroom, "mushroomyellow", "Yellow Mushroom", "Black Forest - Consumables"),
-            ("MeadPoisonResist", "mead_poisonres", "Poison Resistance Mead", "Black Forest - Consumables"),
-            (Thistle, "thistle", "Thistle", "Black Forest - Ingredients"),
-            ("AncientSeed", "ancientseed", "Ancient Seed", "Black Forest - Items"),
-            ("SurtlingCore", "surtlingcore", "Surtling Core", "Black Forest - Items"),
-            ("CryptKey", "cryptkey", "Swamp Key", "Swamp - Items"),
-            ("MeadFrostResist", "mead_frostres", "Frost Resistance Mead", "Swamp - Consumables"),
-            ("DragonEgg", "dragonegg", "Dragon Egg", "Mountains - Items"),
-            ("DragonTear", "dragontear", "Dragon Tear", "Mountains - Items"),
-            ("BattleaxeCrystal", "battleaxe_crystal", "Crystal Battleaxe", "Mountains - Weapons"),
-            ("BowDraugrFang", "bow_draugrfang", "Draugr Fang", "Mountains - Weapons"),
-            ("MaceSilver", "mace_silver", "Frostner", "Mountains - Weapons"),
-            ("BombBlob_Frost", "bombblob_frost", "Blob Bomb: Frost", "Mountains - Weapons"),
-            (ArtisanTable, "$piece_artisanstation", "Artisan Table", "Plains - Structures"),
-            ("MeadStaminaMedium", "mead_stamina_medium", "Medium Stamina Mead", "Plains - Consumables"),
-            ("MaceNeedle", "mace_needle", "Porcupine", "Plains - Weapons"),
-            ("MeadEitrMinor", "mead_eitr_minor", "Minor Eitr Mead", "Mistlands - Consumables"),
-            ("MeadStaminaLingering", "mead_stamina_lingering", "Lingering Stamina Mead", "Mistlands - Consumables")
-        };
         private static bool HasParticleControl(string prefab) => ArmoryEffects.TryGetValue(prefab, out var armory) ? armory.Particles
             : prefab != "MaceNeedle" && prefab != JotunPuffs
             && prefab is not ("AncientSeed" or "DragonEgg" or "SurtlingCore" or "BattleaxeSkullSplittur")
@@ -90,20 +30,23 @@ namespace Pechyvo.NoGlowExpanded
         private static bool HasLightControl(string prefab) => ArmoryEffects.TryGetValue(prefab, out var armory) ? armory.Light
             : !LightlessGear.Contains(prefab);
         private static bool _prefabsReady;
+        private static bool _vanillaGearBound;
         private static readonly Dictionary<string, ConfigEntry<EffectChoice>> GearChoices = new();
-        private static readonly Dictionary<string, (bool Light, bool Particles)> ArmoryEffects = new(StringComparer.Ordinal);
+        private static readonly Dictionary<string, (bool Light, bool Particles, bool IdleSound)> ArmoryEffects = new(StringComparer.Ordinal);
+        private static readonly HashSet<string> DiscoveredArmoryGear = new(StringComparer.Ordinal);
         private const string DualDyrnwynPrefab = "VADual_SwordDyrnwyn";
         private const string DyrnwynBladeMaterial = "Dyrnwyn_mat";
 
+        [Flags]
         private enum EffectChoice
         {
             UseDefaults = 0, SuppressLight = 1, SuppressParticles = 2, SuppressBoth = 3,
             SuppressMaterialGlow = 4, SuppressLightAndGlow = 5, SuppressParticlesAndGlow = 6,
-            SuppressAll = 7, KeepOriginalEffects = 8
+            SuppressAll = 7, KeepOriginalEffects = 8, MuteIdleSound = 16
         }
 
         // ConfigurationManager reads this tag by name and also supports the native enum editor.
-        private sealed class ConfigurationManagerAttributes
+        internal sealed class ConfigurationManagerAttributes
         {
             public bool? IsAdvanced;
             public string? DispName;
@@ -111,6 +54,13 @@ namespace Pechyvo.NoGlowExpanded
             public int? Order;
             public Action<ConfigEntryBase>? CustomDrawer;
         }
+
+        private enum EffectOrder { RefinementGlow = 1, IdleSound, MaterialGlow, Particles, WorldLight }
+
+        private static ConfigEntry<T> BindEffectSetting<T>(ConfigFile config, string section, string key,
+            T defaultValue, string description, EffectOrder order, string? displayName = null)
+            => config.Bind(section, key, defaultValue, new ConfigDescription(description, null,
+                new ConfigurationManagerAttributes { Order = (int)order, DispName = displayName }));
         private static ManualLogSource _logger = null!;
         private static readonly HashSet<Light> DisabledLights = new();
         private static readonly HashSet<Behaviour> DisabledLightControllers = new();
@@ -120,137 +70,44 @@ namespace Pechyvo.NoGlowExpanded
         internal static void Bind(ConfigFile config, ManualLogSource logger)
         {
             _logger = logger;
-            _defaultLights = config.Bind("Defaults", "Suppress world light", true,
-                "Turn off light cast onto nearby surfaces for gear set to Use defaults.");
-            _defaultParticles = config.Bind("Defaults", "Hide particles", true,
-                "Hide attached particle visuals for gear set to Use defaults.");
-            _defaultEmission = config.Bind("Defaults", "Suppress material glow", true,
-                "Suppress verified emissive materials for gear set to Use defaults.");
-            _hideForgeGlow = config.Bind("Defaults", "Hide Forge of Potential glow", false,
-                "Hide the glow added by Forge of Potential refinement. This setting applies independently of each item's effect settings.");
+            ConfigMigration.MigrateGlobalSettings(config, logger);
+            const string refinementGlowLabel = "Hide refinement glow";
+            _defaultLights = BindEffectSetting(config, "Defaults", ConfigMigration.WorldLight, true,
+                "Turn off light cast onto nearby surfaces for gear set to Use defaults.", EffectOrder.WorldLight);
+            _defaultParticles = BindEffectSetting(config, "Defaults", ConfigMigration.Particles, true,
+                "Hide attached particle visuals for gear set to Use defaults.", EffectOrder.Particles);
+            _defaultEmission = BindEffectSetting(config, "Defaults", ConfigMigration.MaterialGlow, true,
+                "Suppress verified emissive materials for gear set to Use defaults.", EffectOrder.MaterialGlow);
+            _hideForgeGlow = BindEffectSetting(config, "Defaults", ForgeGlowKey, false,
+                "Hide the glow added by Forge of Potential refinement. This setting applies independently of each item's effect settings.",
+                EffectOrder.RefinementGlow, refinementGlowLabel);
             _hideForgeGlow.SettingChanged += (_, _) => RefreshForgeGlow();
-            foreach (var item in EarlierGear)
-            {
-                if (item.Category != "Mistlands - Consumables")
-                    BindGear(config, item.Prefab, item.Prefab, item.Token.StartsWith("$", StringComparison.Ordinal) ? item.Token : "$item_" + item.Token, item.Name, item.Category);
-            }
-            BindMistlands(config);
-            foreach (var item in EarlierGear)
-            {
-                if (item.Category == "Mistlands - Consumables")
-                    BindGear(config, item.Prefab, item.Prefab, "$item_" + item.Token, item.Name, item.Category);
-            }
-            BindAshlands(config);
-            BindGear(config, "BloodGoldKey", "BloodGoldKey", "$item_bloodgoldkey", "Intricate Key", "Deep North - Items");
-            BindGear(config, "StaffFrostOrbs", "Frost Orbs Staff", "$item_staff_frostorbs", "Northern Vengeance", "Deep North - Staves");
-            BindGear(config, "StaffSpiritCaller", "Spirit Caller", "$item_staff_spiritcaller", "Spirit Caller", "Deep North - Staves");
-            BindGear(config, "SwordGold_BloodLightning", "BloodLightning Sword", "$item_sword_gold_bloodlightning", "Thunderblood Sword", "Deep North - Thunderblood");
-            BindGear(config, "SwordGold_FrostFire", "FrostFire Sword", "$item_sword_gold_frostfire", "Frostfire Sword", "Deep North - Frostfire");
-            BindVariants(config, "Atgeir", "Atgeir", "atgeir");
-            BindVariants(config, "Axe", "Axe", "axe");
-            BindVariants(config, "Battleaxe", "Greataxe", "axe2h");
-            BindVariants(config, "Bow", "Bow", "bow");
-            BindVariants(config, "Crossbow", "Crossbow", "crossbow", frostfireGoldSuffix: true, bloodlightningGoldSuffix: true);
-            BindVariants(config, "Fist", "Knucklechains", "fistweapon", frostfireGoldSuffix: true);
-            BindVariants(config, "Knife", "Dagger", "knife");
-            BindVariants(config, "Mace", "Mace", "mace");
-            BindVariants(config, "Sledge", "Sledge", "mace2h");
-            BindVariants(config, "Spear", "Spear", "spear");
-            BindVariants(config, "THSword", "Greatsword", "sword2h");
-            _loggingLevel = config.Bind("Debug and Tests", "Logging level", DiagnosticLevel.Off,
-                new ConfigDescription("Off hides diagnostics. Basic shows registration totals. Verbose adds per-item effect counts and skip reasons. Warnings and errors are always logged.",
-                    null, new ConfigurationManagerAttributes { IsAdvanced = true, Order = 100 }));
-            BindGear(config, "SwordCheat", "SwordCheat", "", "Cheat Sword", "Debug and Tests", advanced: true,
-                defaultChoice: EffectChoice.KeepOriginalEffects);
-            _lights = config.Bind(Section, "DisableLights", "", new ConfigDescription(
-                "Comma-separated prefab IDs. Turns off light cast onto nearby surfaces. Dedicated settings take precedence. Re-equip to apply.", null,
-                new ConfigurationManagerAttributes { Category = "Custom Prefabs", IsAdvanced = true, DispName = "Suppress world light", Order = 3 }));
-            _particles = config.Bind(Section, "HideParticles", "", new ConfigDescription(
-                "Comma-separated prefab IDs. Hides attached sparks, smoke, and similar particles. Dedicated settings take precedence. Re-equip to apply.", null,
-                new ConfigurationManagerAttributes { Category = "Custom Prefabs", IsAdvanced = true, DispName = "Hide particles", Order = 2 }));
-            _emission = config.Bind(Section, "SuppressMaterialGlow", "", new ConfigDescription(
-                "Comma-separated prefab IDs. Dims supported glowing surfaces, such as runes or blades. Dedicated settings take precedence. Re-equip to apply.", null,
-                new ConfigurationManagerAttributes { Category = "Custom Prefabs", IsAdvanced = true, DispName = "Suppress material glow", Order = 1 }));
+            _lights = BindEffectSetting(config, ConfigMigration.CustomPrefabs, ConfigMigration.WorldLight, "",
+                "Comma-separated prefab IDs. Turns off light cast onto nearby surfaces. Dedicated settings take precedence. Re-equip to apply.", EffectOrder.WorldLight);
+            _particles = BindEffectSetting(config, ConfigMigration.CustomPrefabs, ConfigMigration.Particles, "",
+                "Comma-separated prefab IDs. Hides attached sparks, smoke, and similar particles. Dedicated settings take precedence. Re-equip to apply.", EffectOrder.Particles);
+            _emission = BindEffectSetting(config, ConfigMigration.CustomPrefabs, ConfigMigration.MaterialGlow, "",
+                "Comma-separated prefab IDs. Dims supported glowing surfaces, such as runes or blades. Dedicated settings take precedence. Re-equip to apply.", EffectOrder.MaterialGlow);
             _defaultLights.SettingChanged += OnSettingChanged;
             _defaultParticles.SettingChanged += OnSettingChanged;
             _defaultEmission.SettingChanged += OnSettingChanged;
             _lights.SettingChanged += OnSettingChanged;
             _particles.SettingChanged += OnSettingChanged;
             _emission.SettingChanged += OnSettingChanged;
-        }
-
-        private static void BindMistlands(ConfigFile config)
-        {
-            var gear = new (string Prefab, string Token, string Name, string Group)[]
+            _forgeGlowPrefabs = BindEffectSetting(config, ConfigMigration.CustomPrefabs, ForgeGlowKey, "",
+                "Comma-separated prefab IDs. Hide Forge of Potential refinement glow even when the global toggle is off. Re-equip to apply to held gear.",
+                EffectOrder.RefinementGlow, refinementGlowLabel);
+            BindAudioSettings(config);
+            ReadForgeGlowPrefabs();
+            _forgeGlowPrefabs.SettingChanged += (_, _) =>
             {
-                (GaldrTable, "piece_magetable", "Galdr Table", "Structures"),
-                (JotunPuffs, "item_mushroom_jotunpuffs", "Jotun Puffs", "Consumables"),
-                (Magecap, "item_mushroom_magecap", "Magecap", "Consumables"),
-                ("AtgeirHimminAfl", "atgeir_himminafl", "Himminafl", "Weapons"),
-                ("BattleaxeSkullSplittur", "battleaxe_skullsplittur", "Skull Splittur", "Weapons"),
-                ("AxeJotunBane", "axe_jotunbane", "Jotun Bane", "Weapons"),
-                ("BowSpineSnap", "bow_snipesnap", "Spinesnap", "Weapons"),
-                ("SwordMistwalker", "sword_mistwalker", "Mistwalker", "Weapons"),
-                ("BombBile", "bilebomb", "Bile Bomb", "Weapons"),
-                ("StaffSkeleton", "staffskeleton", "Dead Raiser", "Staves"),
-                ("StaffFireball", "stafffireball", "Staff of Embers", "Staves"),
-                ("StaffIceShards", "stafficeshards", "Staff of Frost", "Staves"),
-                ("StaffShield", "staffshield", "Staff of Protection", "Staves")
+                ReadForgeGlowPrefabs();
+                RefreshForgeGlow();
             };
-            foreach (var item in gear)
-                BindGear(config, item.Prefab, item.Prefab,
-                    IsWorldObject(item.Prefab) ? "$" + item.Token : "$item_" + item.Token,
-                    item.Name, "Mistlands - " + item.Group);
-            BindGear(config, "CapeFeather", "CapeFeather", "$item_cape_feather", "Feather Cape", "Mistlands - Armor");
-        }
-
-        private static void BindAshlands(ConfigFile config)
-        {
-            BindGear(config, "MeadEitrLingering", "MeadEitrLingering", "$item_mead_eitr_lingering", "Lingering Eitr Mead", "Ashlands - Consumables");
-            BindGear(config, DyrnwynPrefab, DyrnwynPrefab, "$item_sword_dyrnwyn", "Dyrnwyn", "Ashlands - Weapons");
-            BindGear(config, "BombDynamite", "BombDynamite", "$item_bomb_dynamite", "Ember Charge", "Ashlands - Weapons");
-            BindGear(config, "BombLava", "BombLava", "$item_lavabomb", "Basalt Bomb", "Ashlands - Weapons");
-            var weapons = new (string Prefab, string Token, string Name, string Group)[]
-            {
-                ("StaffLightning", "staff_lightning", "Dundr", "Staves"),
-                ("StaffRedTroll", "staffredtroll", "Trollstav", "Staves"),
-                ("StaffGreenRoots", "staffgreenroots", "Staff of the Wild", "Staves"),
-                ("AxeBerzerkrBlood", "axe_berzerkr_blood", "Bleeding Berserkir Axes", "Blood"),
-                ("AxeBerzerkrLightning", "axe_berzerkr_lightning", "Thundering Berserkir Axes", "Lightning"),
-                ("AxeBerzerkrNature", "axe_berzerkr_nature", "Primal Berserkir Axes", "Nature"),
-                ("BowAshlandsBlood", "bow_ashlandsblood", "Blood Fang", "Blood"),
-                ("BowAshlandsStorm", "bow_ashlandsstorm", "Storm Fang", "Lightning"),
-                ("BowAshlandsRoot", "bow_ashlandsroot", "Root Fang", "Nature"),
-                ("CrossbowRipperBlood", "crossbow_ripper_blood", "Wound Ripper", "Blood"),
-                ("CrossbowRipperLightning", "crossbow_ripper_lightning", "Storm Ripper", "Lightning"),
-                ("CrossbowRipperNature", "crossbow_ripper_nature", "Root Ripper", "Nature"),
-                ("MaceEldnerBlood", "mace_eldner_blood", "Bloodgeon", "Blood"),
-                ("MaceEldnerLightning", "mace_eldner_lightning", "Storm Star", "Lightning"),
-                ("MaceEldnerNature", "mace_eldner_nature", "Klossen", "Nature"),
-                ("SpearSplitner_Blood", "spear_splitner_blood", "Splitnir the Bleeding", "Blood"),
-                ("SpearSplitner_Lightning", "spear_splitner_lightning", "Splitnir the Storming", "Lightning"),
-                ("SpearSplitner_Nature", "spear_splitner_nature", "Splitnir the Primal", "Nature"),
-                ("SwordNiedhoggBlood", "sword_niedhogg_blood", "Nidhögg the Bleeding", "Blood"),
-                ("SwordNiedhoggLightning", "sword_niedhogg_lightning", "Nidhögg the Thundering", "Lightning"),
-                ("SwordNiedhoggNature", "sword_niedhogg_nature", "Nidhögg the Primal", "Nature"),
-                ("THSwordSlayerBlood", "sword_slayer_blood", "Brutal Slayer", "Blood"),
-                ("THSwordSlayerLightning", "sword_slayer_lightning", "Scourging Slayer", "Lightning"),
-                ("THSwordSlayerNature", "sword_slayer_nature", "Primal Slayer", "Nature")
-            };
-            foreach (var weapon in weapons)
-                BindGear(config, weapon.Prefab, weapon.Prefab, "$item_" + weapon.Token, weapon.Name, "Ashlands - " + weapon.Group);
-        }
-
-
-        private static void BindVariants(ConfigFile config, string family, string weaponName, string tokenFamily,
-            bool frostfireGoldSuffix = false, bool bloodlightningGoldSuffix = false)
-        {
-            var thunderblood = family + "Gold_BloodLightning";
-            var frostfire = family + "Gold_FrostFire";
-            var thunderbloodToken = bloodlightningGoldSuffix ? "bloodlightning_gold" : "gold_bloodlightning";
-            var frostfireToken = frostfireGoldSuffix ? "frostfire_gold" : "gold_frostfire";
-            BindGear(config, thunderblood, thunderblood, $"$item_{tokenFamily}_{thunderbloodToken}", $"Thunderblood {weaponName}", "Deep North - Thunderblood");
-            BindGear(config, frostfire, frostfire, $"$item_{tokenFamily}_{frostfireToken}", $"Frostfire {weaponName}", "Deep North - Frostfire");
+            _loggingLevel = config.Bind(ConfigMigration.DebugSection, "Logging level", DiagnosticLevel.Off,
+                new ConfigDescription("Off hides diagnostics. Basic shows registration totals. Verbose adds per-item effect counts and skip reasons. Warnings and errors are always logged.",
+                    null, new ConfigurationManagerAttributes { IsAdvanced = true, Order = 100 }));
+            EffectAudit.Bind(config, logger);
         }
 
         internal enum ArmoryRegistration { Added, AlreadyRegistered, NoSupportedEffects }
@@ -258,70 +115,54 @@ namespace Pechyvo.NoGlowExpanded
         internal static ArmoryRegistration RegisterArmoryGear(ConfigFile config, string prefab, GameObject root, string token, string fallbackName, string category, string weaponType)
         {
             if (GearChoices.ContainsKey(prefab)) return ArmoryRegistration.AlreadyRegistered;
-            var light = Array.Exists(root.GetComponentsInChildren<Light>(true), component => IsAttachedArmoryEffect(component, root))
+            var light = Array.Exists(root.GetComponentsInChildren<Light>(true), component => IsAttachedGearEffect(component, root))
                 || Array.Exists(root.GetComponentsInChildren<ParticleSystem>(true),
-                    component => component.lights.enabled && IsAttachedArmoryEffect(component, root));
+                    component => component.lights.enabled && IsAttachedGearEffect(component, root));
             var particles = Array.Exists(root.GetComponentsInChildren<ParticleSystemRenderer>(true),
-                component => IsAttachedArmoryEffect(component, root));
-            if (!light && !particles) return ArmoryRegistration.NoSupportedEffects;
+                component => IsAttachedGearEffect(component, root));
+            var idleSound = Array.Exists(root.GetComponentsInChildren<AudioSource>(true), source => IsIdleAudio(source, root));
+            if (!light && !particles && !idleSound) return ArmoryRegistration.NoSupportedEffects;
 
-            ArmoryEffects.Add(prefab, (light, particles));
+            ArmoryEffects.Add(prefab, (light, particles, idleSound));
+            if (category == ValheimArmoryIntegration.Uncategorized) DiscoveredArmoryGear.Add(prefab);
             BindGear(config, prefab, prefab, token, fallbackName, category, sortFamily: weaponType);
             return ArmoryRegistration.Added;
         }
 
         internal static void RefreshRegisteredGear()
         {
-            if (_prefabsReady) Apply();
+            if (_prefabsReady) Apply(armoryRefresh: true);
         }
 
         private static void BindGear(ConfigFile config, string prefab, string key, string token, string fallbackName,
-            string category, bool advanced = false, EffectChoice defaultChoice = EffectChoice.UseDefaults, string? sortFamily = null)
+            string category, string? sortFamily = null)
         {
             var open = false;
             var localized = token.Length == 0 ? null : Localization.instance?.Localize(token);
             var displayName = string.IsNullOrWhiteSpace(localized) || localized == token || localized.StartsWith("[", StringComparison.Ordinal)
                 ? fallbackName : localized;
-            var separator = category.IndexOf(" - ", StringComparison.Ordinal);
-            var section = separator >= 0 ? category.Substring(0, separator) : category;
-            var entry = config.Bind(section, key, defaultChoice, new ConfigDescription(
-                IsWorldObject(prefab) ? "Changes apply to supported loaded world objects immediately."
-                    : $"Visual effects for {prefab}. Re-equip after changing. Suppress options override Defaults.", null,
+            var section = GearSorting.ConfigSection(category);
+            var description = IsWorldObject(prefab) ? "Changes apply to supported loaded world objects immediately."
+                : $"Visual effects for {prefab}. Re-equip after changing. Suppress options override Defaults.";
+            if (DiscoveredArmoryGear.Contains(prefab))
+                description += " Use defaults respects any matching Custom Prefabs lists first.";
+            var entry = config.Bind(section, key, EffectChoice.UseDefaults, new ConfigDescription(description, null,
                 new ConfigurationManagerAttributes
                 {
                     DispName = displayName,
                     Category = category,
-                    IsAdvanced = advanced,
-                    Order = WeaponOrder(sortFamily ?? prefab),
+                    Order = GearSorting.WeaponOrder(sortFamily ?? prefab),
                     CustomDrawer = setting => DrawGearChoice((ConfigEntry<EffectChoice>)setting, ref open,
                         EmissionRenderers.ContainsKey(prefab) || WorldEmissionRenderers.ContainsKey(prefab) || prefab == DualDyrnwynPrefab,
-                        HasLightControl(prefab), HasParticleControl(prefab))
+                        HasLightControl(prefab), HasParticleControl(prefab), HasIdleSoundControl(prefab))
                 }));
             GearChoices.Add(prefab, entry);
             entry.SettingChanged += OnSettingChanged;
         }
 
 
-        private static int WeaponOrder(string prefab)
-        {
-            if (prefab is JotunPuffs or Magecap or YellowMushroom) return 150;
-            if (prefab.StartsWith("Mead", StringComparison.Ordinal) || prefab == "CryptKey") return 140;
-            if (prefab.StartsWith("Staff", StringComparison.Ordinal)) return 130;
-            if (prefab.StartsWith("Atgeir", StringComparison.Ordinal)) return 120;
-            if (prefab.StartsWith("Axe", StringComparison.Ordinal)) return 110;
-            if (prefab.StartsWith("Bow", StringComparison.Ordinal)) return 100;
-            if (prefab.StartsWith("Crossbow", StringComparison.Ordinal)) return 90;
-            if (prefab.StartsWith("Knife", StringComparison.Ordinal)) return 80;
-            if (prefab.StartsWith("Battleaxe", StringComparison.Ordinal)) return 70;
-            if (prefab.StartsWith("THSword", StringComparison.Ordinal)) return 60;
-            if (prefab.StartsWith("Fist", StringComparison.Ordinal)) return 50;
-            if (prefab.StartsWith("Mace", StringComparison.Ordinal)) return 40;
-            if (prefab.StartsWith("Sledge", StringComparison.Ordinal)) return 30;
-            if (prefab.StartsWith("Spear", StringComparison.Ordinal)) return 20;
-            return 10;
-        }
-
-        private static void DrawGearChoice(ConfigEntry<EffectChoice> entry, ref bool open, bool supportsEmission, bool supportsLight, bool supportsParticles)
+        private static void DrawGearChoice(ConfigEntry<EffectChoice> entry, ref bool open,
+            bool supportsEmission, bool supportsLight, bool supportsParticles, bool supportsIdleSound)
         {
             GUILayout.BeginVertical();
             var label = entry.Value switch
@@ -337,14 +178,23 @@ namespace Pechyvo.NoGlowExpanded
                 if (GUILayout.Button("Keep original effects")) entry.Value = EffectChoice.KeepOriginalEffects;
                 var custom = entry.Value != EffectChoice.UseDefaults && entry.Value != EffectChoice.KeepOriginalEffects;
                 if (!custom && GUILayout.Button("Customize effects"))
-                    entry.Value = (EffectChoice)((supportsEmission ? 4 : 0) | (supportsLight ? 1 : 0) | (supportsParticles ? 2 : 0));
+                {
+                    var visuals = (supportsEmission ? EffectChoice.SuppressMaterialGlow : 0)
+                        | (supportsLight ? EffectChoice.SuppressLight : 0)
+                        | (supportsParticles ? EffectChoice.SuppressParticles : 0);
+                    entry.Value = visuals == 0 && supportsIdleSound ? EffectChoice.MuteIdleSound : visuals;
+                }
                 if (entry.Value != EffectChoice.UseDefaults && entry.Value != EffectChoice.KeepOriginalEffects)
                 {
                     var light = supportsLight && GUILayout.Toggle(HasEffect(entry.Value, EffectChoice.SuppressLight), "Suppress world light");
                     var particles = supportsParticles && GUILayout.Toggle(HasEffect(entry.Value, EffectChoice.SuppressParticles), "Hide particles");
                     var emission = supportsEmission && GUILayout.Toggle(HasEffect(entry.Value, EffectChoice.SuppressMaterialGlow), "Suppress material glow");
-                    var selected = (light ? 1 : 0) | (particles ? 2 : 0) | (emission ? 4 : 0);
-                    entry.Value = selected == 0 ? EffectChoice.KeepOriginalEffects : (EffectChoice)selected;
+                    var idleSound = supportsIdleSound && GUILayout.Toggle(HasEffect(entry.Value, EffectChoice.MuteIdleSound), MuteIdleSoundLabel);
+                    var selected = (light ? EffectChoice.SuppressLight : 0)
+                        | (particles ? EffectChoice.SuppressParticles : 0)
+                        | (emission ? EffectChoice.SuppressMaterialGlow : 0)
+                        | (idleSound ? EffectChoice.MuteIdleSound : 0);
+                    entry.Value = selected == 0 ? EffectChoice.KeepOriginalEffects : selected;
                 }
             }
             GUILayout.EndVertical();
@@ -357,14 +207,16 @@ namespace Pechyvo.NoGlowExpanded
             if (_prefabsReady) Apply();
         }
 
-        internal static void Apply()
+        internal static void Apply(bool armoryRefresh = false)
         {
             _prefabsReady = true;
+            if (!_vanillaGearBound) return;
             Restore();
+            var resolvedGear = new Dictionary<string, GameObject?>(StringComparer.Ordinal);
             var lightNames = ReadNames(_lights.Value);
             var particleNames = ReadNames(_particles.Value);
             var emissionNames = ReadNames(_emission.Value);
-            emissionNames.ExceptWith(GearChoices.Keys);
+            var idleSoundNames = ReadNames(_idleSoundPrefabs.Value);
             emissionNames.Remove(LegacyDyrnwynPrefab);
             // Older configs can still list these pickup-only candidates.
             lightNames.Remove("StaffThunderBlood");
@@ -375,9 +227,24 @@ namespace Pechyvo.NoGlowExpanded
             particleNames.Remove(LegacyDyrnwynPrefab);
             foreach (var pair in GearChoices)
             {
+                var choice = pair.Value.Value;
+                if (choice == EffectChoice.UseDefaults)
+                {
+                    if (_defaultMuteIdleSound.Value && HasIdleSoundControl(pair.Key)) idleSoundNames.Add(pair.Key);
+                }
+                else
+                {
+                    idleSoundNames.Remove(pair.Key);
+                    if (HasEffect(choice, EffectChoice.MuteIdleSound) && HasIdleSoundControl(pair.Key))
+                        idleSoundNames.Add(pair.Key);
+                }
+                if (choice == EffectChoice.UseDefaults && DiscoveredArmoryGear.Contains(pair.Key)
+                    && (lightNames.Contains(pair.Key) || particleNames.Contains(pair.Key) || emissionNames.Contains(pair.Key)))
+                    continue;
+
                 lightNames.Remove(pair.Key);
                 particleNames.Remove(pair.Key);
-                var choice = pair.Value.Value;
+                emissionNames.Remove(pair.Key);
                 if (IsWorldObject(pair.Key)) continue;
                 if (HasLightControl(pair.Key) && (HasEffect(choice, EffectChoice.SuppressLight)
                     || (choice == EffectChoice.UseDefaults && _defaultLights.Value))) lightNames.Add(pair.Key);
@@ -388,7 +255,7 @@ namespace Pechyvo.NoGlowExpanded
             if (particleNames.Contains(DyrnwynPrefab)) particleNames.Add(LegacyDyrnwynPrefab);
             foreach (var name in emissionNames)
             {
-                var prefab = GetGear(name);
+                var prefab = ResolveGear(name);
                 if (prefab != null) SuppressEmission(prefab, name, null);
             }
             foreach (var rule in EmissionRenderers)
@@ -403,7 +270,7 @@ namespace Pechyvo.NoGlowExpanded
                 && (HasEffect(dualDyrnwyn.Value, EffectChoice.SuppressMaterialGlow)
                     || (dualDyrnwyn.Value == EffectChoice.UseDefaults && _defaultEmission.Value)))
             {
-                var prefab = GetGear(DualDyrnwynPrefab);
+                var prefab = ResolveGear(DualDyrnwynPrefab);
                 if (prefab != null)
                 {
                     var before = OriginalMaterials.Count;
@@ -414,7 +281,7 @@ namespace Pechyvo.NoGlowExpanded
             }
             foreach (var name in lightNames)
             {
-                var prefab = GetGear(name);
+                var prefab = ResolveGear(name);
                 if (prefab == null) continue;
                 var controllersChanged = 0;
                 foreach (var controller in prefab.GetComponentsInChildren<LightLod>(true))
@@ -444,13 +311,13 @@ namespace Pechyvo.NoGlowExpanded
                     lights.enabled = false;
                     particleLightsChanged++;
                 }
-                if (VerboseLoggingEnabled)
+                if (VerboseLoggingEnabled && (!armoryRefresh || ArmoryEffects.ContainsKey(name)))
                     _logger.LogInfo($"'{name}': disabled {changed} light(s), {controllersChanged} light controller(s), and {particleLightsChanged} particle light module(s).");
             }
 
             foreach (var name in particleNames)
             {
-                var prefab = GetGear(name);
+                var prefab = ResolveGear(name);
                 if (prefab == null) continue;
                 var changed = 0;
                 foreach (var renderer in prefab.GetComponentsInChildren<ParticleSystemRenderer>(true))
@@ -462,68 +329,36 @@ namespace Pechyvo.NoGlowExpanded
                     renderer.enabled = false;
                     changed++;
                 }
-                if (VerboseLoggingEnabled)
+                if (VerboseLoggingEnabled && (!armoryRefresh || ArmoryEffects.ContainsKey(name)))
                     _logger.LogInfo($"'{name}': hid {changed} particle renderer(s).");
             }
+            foreach (var name in idleSoundNames)
+            {
+                var prefab = ResolveGear(name);
+                if (prefab != null)
+                    MuteIdleAudio(name, prefab, VerboseLoggingEnabled && (!armoryRefresh || ArmoryEffects.ContainsKey(name)));
+            }
+            HiddenForgeGlows.RemoveWhere(glow => glow == null);
             foreach (var transform in UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
                 ApplyWorldEffects(transform.gameObject);
-                if (_hideForgeGlow?.Value == true) HideForgeGlow(transform);
+                ApplyWorldForgeGlow(transform);
             }
-        }
 
-        private static void RefreshForgeGlow()
-        {
-            if (_hideForgeGlow?.Value != true)
+            GameObject? ResolveGear(string name)
             {
-                RestoreForgeGlow();
-                return;
-            }
-            foreach (var transform in UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None))
-                HideForgeGlow(transform);
-        }
-
-        private static void HideForgeGlow(Transform node)
-        {
-            if (!IsForgeGlow(node) || !node.gameObject.activeSelf) return;
-            HiddenForgeGlows.RemoveWhere(glow => glow == null);
-            HiddenForgeGlows.Add(node.gameObject);
-            node.gameObject.SetActive(false);
-        }
-
-        private static bool IsForgeGlow(Transform node)
-            => node.name.Equals(ForgeGlowName, StringComparison.OrdinalIgnoreCase)
-                || node.name.Equals(ForgeGlowName + "(Clone)", StringComparison.OrdinalIgnoreCase);
-
-        private static void RestoreForgeGlow()
-        {
-            foreach (var glow in HiddenForgeGlows)
-            {
-                if (glow != null) glow.SetActive(true);
-            }
-            HiddenForgeGlows.Clear();
-        }
-
-        private static void HideAttachedForgeGlow(GameObject root)
-        {
-            if (_hideForgeGlow?.Value != true) return;
-            foreach (var node in root.GetComponentsInChildren<Transform>(true))
-                HideForgeGlow(node);
-        }
-
-        [HarmonyPatch]
-        private static class HideEquippedForgeGlow
-        {
-            private static IEnumerable<MethodBase> TargetMethods()
-            {
-                foreach (var method in AccessTools.GetDeclaredMethods(typeof(VisEquipment)))
+                if (!resolvedGear.TryGetValue(name, out var prefab))
                 {
-                    if (method.Name is "AttachItem" or "AttachArmor") yield return method;
+                    prefab = GetGear(name);
+                    resolvedGear.Add(name, prefab);
                 }
+                return prefab;
             }
-
-            private static void Postfix(VisEquipment __instance) => HideAttachedForgeGlow(__instance.gameObject);
         }
+
+        private static string PrefabName(string name) => name.EndsWith("(Clone)", StringComparison.Ordinal)
+            ? name.Substring(0, name.Length - 7)
+            : name;
 
         [HarmonyPatch(typeof(ZNetView), "Awake")]
         private static class ApplyVisualsToSpawnedWorldObject
@@ -534,18 +369,17 @@ namespace Pechyvo.NoGlowExpanded
             {
                 if (!_prefabsReady || !__instance.gameObject.scene.IsValid()) return;
                 ApplyWorldEffects(__instance.gameObject);
-                if (_hideForgeGlow?.Value == true && __instance.TryGetComponent<ItemDrop>(out _))
-                    HideAttachedForgeGlow(__instance.gameObject);
+                if (_hideForgeGlow?.Value == true || ForgeGlowPrefabHashes.Count > 0)
+                    ApplyDroppedForgeGlow(__instance.gameObject);
             }
         }
 
         private static void ApplyWorldEffects(GameObject root)
         {
-            var name = root.name;
-            if (name.EndsWith("(Clone)", StringComparison.Ordinal)) name = name.Substring(0, name.Length - 7);
+            var name = PrefabName(root.name);
             if (name == "MushroomYellow") name = YellowMushroom;
-            if (!IsWorldObject(name) || !root.scene.IsValid()) return;
-            var choice = GearChoices[name].Value;
+            if (!IsWorldObject(name) || !root.scene.IsValid() || !GearChoices.TryGetValue(name, out var setting)) return;
+            var choice = setting.Value;
             var hideLight = HasEffect(choice, EffectChoice.SuppressLight) || (choice == EffectChoice.UseDefaults && _defaultLights.Value);
             var hideParticles = HasParticleControl(name)
                 && (HasEffect(choice, EffectChoice.SuppressParticles) || (choice == EffectChoice.UseDefaults && _defaultParticles.Value));
@@ -612,11 +446,10 @@ namespace Pechyvo.NoGlowExpanded
             {
                 if (rendererName != null && !renderer.name.Equals(rendererName, StringComparison.OrdinalIgnoreCase)) continue;
                 if (rendererName == null && (renderer is ParticleSystemRenderer || IsPickupOrUpgradeEffect(renderer, prefab))) continue;
-                if (materialName != null && !IsAttachedArmoryEffect(renderer, prefab)) continue;
+                if (materialName != null && !IsAttachedGearEffect(renderer, prefab)) continue;
                 if (OriginalMaterials.ContainsKey(renderer)) continue;
                 var originals = renderer.sharedMaterials;
-                var replacements = (Material[])originals.Clone();
-                var changed = false;
+                Material[]? replacements = null;
                 for (var i = 0; i < originals.Length; i++)
                 {
                     var material = originals[i];
@@ -640,10 +473,9 @@ namespace Pechyvo.NoGlowExpanded
                         if (muted.HasProperty("_EmissionColor")) muted.SetColor("_EmissionColor", Color.black);
                         MutedMaterials.Add(material, muted);
                     }
-                    replacements[i] = muted;
-                    changed = true;
+                    (replacements ??= (Material[])originals.Clone())[i] = muted;
                 }
-                if (!changed) continue;
+                if (replacements == null) continue;
                 OriginalMaterials.Add(renderer, originals);
                 renderer.sharedMaterials = replacements;
             }
@@ -653,29 +485,31 @@ namespace Pechyvo.NoGlowExpanded
         {
             for (var node = component.transform; node != null && node != prefab.transform; node = node.parent)
             {
-                if (node.name.Equals("fx_ItemSparkles", StringComparison.OrdinalIgnoreCase)
-                    || IsForgeGlow(node))
-                    return true;
+                if (IsPickupOrUpgradeNode(node)) return true;
             }
             return false;
         }
 
-        private static bool IsGearEffect(string name, Component effect, GameObject root)
-            => ArmoryEffects.ContainsKey(name) ? IsAttachedArmoryEffect(effect, root) : !IsPickupOrUpgradeEffect(effect, root);
+        private static bool IsPickupOrUpgradeNode(Transform node)
+            => node.name.Equals("fx_ItemSparkles", StringComparison.OrdinalIgnoreCase) || IsForgeGlow(node);
 
-        private static bool IsAttachedArmoryEffect(Component effect, GameObject root)
+        private static bool IsGearEffect(string name, Component effect, GameObject root)
+            => ArmoryEffects.ContainsKey(name) ? IsAttachedGearEffect(effect, root) : !IsPickupOrUpgradeEffect(effect, root);
+
+        private static bool IsAttachedGearEffect(Component effect, GameObject root)
         {
-            if (IsPickupOrUpgradeEffect(effect, root)) return false;
             for (var node = effect.transform; node != null && node != root.transform; node = node.parent)
             {
+                if (IsPickupOrUpgradeNode(node)) return false;
                 if (node.parent == root.transform)
                     return node.name is "attach" or "attach_back" or "attach_skin";
             }
             return false;
         }
 
-        internal static void Restore()
+        private static void Restore()
         {
+            RestoreIdleAudio();
             foreach (var pair in OriginalMaterials)
             {
                 if (pair.Key != null) pair.Key.sharedMaterials = pair.Value;
@@ -709,6 +543,7 @@ namespace Pechyvo.NoGlowExpanded
         {
             _prefabsReady = false;
             RestoreForgeGlow();
+            SelectedForgeGear.Clear();
             Restore();
             foreach (var material in MutedMaterials.Values) UnityEngine.Object.Destroy(material);
             MutedMaterials.Clear();
@@ -734,16 +569,20 @@ namespace Pechyvo.NoGlowExpanded
 
         private static GameObject? GetGear(string name)
         {
-            if (ArmoryEffects.ContainsKey(name))
+            var preferItemDatabase = ArmoryEffects.ContainsKey(name);
+            if (preferItemDatabase)
             {
                 var item = ObjectDB.instance?.GetItemPrefab(name);
                 if (item != null && item.GetComponent<ItemDrop>() != null) return item;
             }
             var prefab = PrefabManager.Instance.GetPrefab(name);
             if (prefab != null && prefab.GetComponent<ItemDrop>() != null) return prefab;
-            prefab = ObjectDB.instance?.GetItemPrefab(name);
-            if (prefab != null && prefab.GetComponent<ItemDrop>() != null) return prefab;
-            _logger.LogWarning($"Extra gear effects: '{name}' did not resolve to an item prefab.");
+            if (!preferItemDatabase)
+            {
+                prefab = ObjectDB.instance?.GetItemPrefab(name);
+                if (prefab != null && prefab.GetComponent<ItemDrop>() != null) return prefab;
+            }
+            _logger.LogWarning($"'{name}' did not resolve to an item prefab.");
             return null;
         }
     }

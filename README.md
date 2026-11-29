@@ -1,5 +1,7 @@
 # No Glow Expanded
 
+> I started this as a fun little project for a friend playing Valheim on a potato PC.
+
 Disable the light, particles, or material glow on selected Valheim items. Settings are applied on your client and can be changed in-game with ConfigurationManager.
 
 Built for **Valheim 1.0.30**.
@@ -33,23 +35,29 @@ Install with your mod manager and launch Valheim modded. If you already use [A2 
 
 ## Configuration
 
-Press **F1 → No Glow Expanded** in ConfigurationManager. Set your preferences in **Defaults**, then open an item’s row for exceptions.
+Press **F1** in ConfigurationManager. Set your preferences in **No Glow Expanded - Global Settings → Defaults**. Open **No Glow Expanded - Vanilla Gear** to adjust individual vanilla items.
 
 - **Use defaults** applies your shared settings to the effects that item supports.
 - **Keep original effects** restores the item’s original visuals.
-- **Custom** lets you choose effects individually. For example, enable **Suppress world light** and leave **Hide particles** off to keep a weapon’s sparks.
+- **Customize effects** lets you choose effects individually. For example, enable **Suppress world light** and leave **Hide particles** off to keep a weapon’s sparks.
 
-**Hide Forge of Potential glow** is off by default. It controls the vanilla refinement glow separately from the item’s own effects and works without ValheimArmory.
+**Hide refinement glow** is off by default. It controls the glow added by the Forge of Potential separately from the item’s own effects.
 
-Re-equip gear or pick up and re-drop an item after changing its settings. Supported world objects can update in place. Without ConfigurationManager, close the game and edit `BepInEx/config/NoGlowExpanded.cfg` in your mod profile after the first launch.
+To hide refinement glow on specific items, leave the global toggle off and enter their prefab IDs in **Global Settings → Custom Prefabs → Hide refinement glow**. Re-equip held gear to apply a newly added ID.
 
-For items without a dedicated row, enable **Advanced** in ConfigurationManager and open **Custom Prefabs**. Each field takes a comma-separated list of prefab IDs. Dedicated item settings take precedence.
+Re-equip gear or pick up and re-drop an item after changing its settings. Supported world objects can update in place. Without ConfigurationManager, close the game and edit `BepInEx/config/NoGlowExpanded.cfg` for global settings or `BepInEx/config/NoGlowExpanded.VanillaGear.cfg` for vanilla gear.
+
+Open **Global Settings → Custom Prefabs** to enter comma-separated prefab IDs for each effect. Dedicated item settings generally take precedence.
 
 ## ValheimArmory
 
-No Glow Expanded includes optional support for [ValheimArmory by MidnightMods](https://thunderstore.io/c/valheim/p/MidnightMods/ValheimArmory/). With Armory installed, load into a world and open **F1 → No Glow Expanded - ValheimArmory**. Settings are grouped by biome and weapon type and use the main mod’s **Defaults**. Per-item overrides are saved in `BepInEx/config/NoGlowExpanded.ValheimArmory.cfg`.
+No Glow Expanded includes optional support for [ValheimArmory by MidnightMods](https://thunderstore.io/c/valheim/p/MidnightMods/ValheimArmory/). With Armory installed, load into a world and open **F1 → No Glow Expanded - Valheim Armory**. Settings are grouped by biome and weapon type and use the global **Defaults**. Per-item overrides are saved in `BepInEx/config/NoGlowExpanded.ValheimArmory.cfg`.
 
-Only gear with a detected supported effect gets a row. To see why a prefab was skipped, enable **Advanced** and set **Debug and Tests → Logging level** to **Verbose** before loading into a world.
+Only gear with a detected supported effect gets a row. To see why a prefab was skipped, enable **Advanced** and set **Debug → Logging level** to **Verbose** before loading into a world.
+
+Newly discovered gear appears under **Uncategorized**. If you already listed it in **Custom Prefabs**, **Use defaults** keeps those effect choices. Selecting **Customize effects** or **Keep original effects** overrides the lists for that item.
+
+ValheimArmory gear with a detected looping sound uses **Mute idle sound** by default. Change it in **Global Settings → Defaults** or override it per item under **Customize effects**. The **Custom Prefabs** list can also mute attached loops by prefab ID. Re-equip the item after changing the setting.
 
 ## Bug reports and suggestions
 
@@ -60,4 +68,4 @@ For bug reports, include the in-game item name, your Valheim and No Glow Expande
 ## Source and credits
 
 - [No Glow Expanded source on GitHub](https://github.com/Pechyvo/Valheim_NoGlowExtended)
-- Based on [A2 No Glow](https://thunderstore.io/c/valheim/p/A2/No_Glow/) v1.2.3. Original code and icon design by **[A2 Valheim Mods](https://thunderstore.io/c/valheim/p/A2/)**. The original [MIT license](https://github.com/Pechyvo/Valheim_NoGlowExtended/blob/main/LICENSE.md) is included.
+- The project started from A2 No Glow v1.2.3 and has since grown into No Glow Expanded. Thanks to A2 Valheim Mods for the original mod and icon design. The original MIT license is included. [A2 No Glow](https://thunderstore.io/c/valheim/p/A2/No_Glow/) · [MIT license](https://github.com/Pechyvo/Valheim_NoGlowExtended/blob/main/LICENSE.md)

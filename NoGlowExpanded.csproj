@@ -5,17 +5,19 @@
     <LangVersion>12</LangVersion>
     <Nullable>enable</Nullable>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
-    <Version>1.1.0</Version>
+    <Version>1.1.1</Version>
     <ManagedDir>$(ValheimPath)\valheim_Data\Managed</ManagedDir>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(DiagnosticBuild)' == 'true'">
-    <AssemblyName>NoGlowEffectAudit</AssemblyName>
-  </PropertyGroup>
-  <ItemGroup Condition="'$(DiagnosticBuild)' != 'true'">
+  <ItemGroup>
     <Compile Include="PluginInfo.cs;upstream\Plugin.cs;upstream\NoGlowExpanded.cs" />
     <Compile Include="upstream\ValheimArmoryIntegration.cs" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(DiagnosticBuild)' == 'true'">
+    <Compile Include="upstream\ValheimArmoryGearCatalog.cs" />
+    <Compile Include="upstream\VanillaGearCatalog.cs" />
+    <Compile Include="upstream\VanillaGearPlugin.cs" />
+    <Compile Include="upstream\GearSorting.cs" />
+    <Compile Include="upstream\GearAudio.cs" />
+    <Compile Include="upstream\ForgeGlow.cs" />
+    <Compile Include="upstream\ConfigMigration.cs" />
     <Compile Include="diagnostics\EffectAudit.cs" />
   </ItemGroup>
   <ItemGroup>

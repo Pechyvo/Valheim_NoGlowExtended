@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.1
+
+- Split ConfigurationManager into **Global Settings**, **Vanilla Gear**, and **Valheim Armory**. Existing vanilla settings and custom prefab lists migrate automatically.
+- Use shared biome and weapon ordering, group shields at the end of each Weapons section, and show newly discovered ValheimArmory gear with supported effects under **Uncategorized**.
+- Mute detected idle loops on ValheimArmory gear by default. Adjust muting globally, per item, or by prefab ID.
+- Add a **Hide refinement glow** prefab list for suppressing Forge of Potential glow on specific items.
+- Show **Custom Prefabs** in the standard view, remove the dedicated Cheat Sword setting, and include the F10 effect audit under **Debug**.
+
 ## 1.1.0
 
 - Added optional ValheimArmory support. Supported gear appears in its own ConfigurationManager section, grouped by biome and weapon type.

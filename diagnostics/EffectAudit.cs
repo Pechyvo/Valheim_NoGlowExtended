@@ -3,38 +3,89 @@ using System.IO;
 using System.Text;
 using BepInEx;
 using BepInEx.Configuration;
+using BepInEx.Logging;
+using HarmonyLib;
 using UnityEngine;
 
-namespace NoGlowDiagnostics
+namespace Pechyvo.NoGlowExpanded
 {
-    [BepInPlugin("NoGlowExpanded.EffectAudit", "No Glow Effect Audit", "1.0.0")]
-    internal sealed class EffectAudit : BaseUnityPlugin
+    internal static class EffectAudit
     {
-        private ConfigEntry<KeyboardShortcut> _shortcut = null!;
+        private enum AuditScope { HeldGear, FullCatalog }
 
-        private void Awake()
+        private static ConfigEntry<KeyboardShortcut>? _shortcut;
+        private static ConfigEntry<AuditScope>? _scope;
+        private static ManualLogSource _logger = null!;
+
+        internal static void Bind(ConfigFile config, ManualLogSource logger)
         {
-            _shortcut = Config.Bind("Diagnostics", "Write report", new KeyboardShortcut(KeyCode.F9),
-                "Write a read-only item effect report while in a world.");
+            _logger = logger;
+            _shortcut = config.Bind(ConfigMigration.DebugSection, "Write effect audit", new KeyboardShortcut(KeyCode.F10),
+                new ConfigDescription("Write a read-only item effect report while in a world with Verbose logging enabled.",
+                    null, new NoGlowExpanded.ConfigurationManagerAttributes { IsAdvanced = true }));
+            _scope = config.Bind(ConfigMigration.DebugSection, "Effect audit scope", AuditScope.HeldGear,
+                new ConfigDescription("Inspect the live items in your hands, or include every registered item prefab.",
+                    null, new NoGlowExpanded.ConfigurationManagerAttributes { IsAdvanced = true }));
         }
 
-        private void Update()
+        internal static void Tick()
         {
-            if (_shortcut.Value.IsDown() && Player.m_localPlayer != null && ObjectDB.instance != null)
+            if (_shortcut?.Value.IsDown() == true && Player.m_localPlayer != null && ObjectDB.instance != null)
             {
                 try { WriteReport(); }
-                catch (Exception exception) { Logger.LogError(exception); }
+                catch (Exception exception) { _logger.LogError(exception); }
             }
         }
 
-        private void WriteReport()
+        private static void WriteReport()
         {
             var report = new StringBuilder();
-            report.AppendLine("Registered item candidates. Prefab component presence does not prove passive visibility.");
+            var equipment = Player.m_localPlayer.GetComponentInChildren<VisEquipment>(true);
+            report.AppendLine("[Live held items]");
+            if (equipment != null)
+            {
+                DescribeHand(equipment, "m_leftItemInstance", "Left hand", report);
+                DescribeHand(equipment, "m_rightItemInstance", "Right hand", report);
+            }
+            else
+            {
+                report.AppendLine("Player equipment is unavailable.");
+            }
+
+            if (_scope?.Value == AuditScope.FullCatalog) DescribeCatalog(report);
+
+            var filename = $"NoGlowEffectAudit-{DateTime.Now:yyyyMMdd-HHmmss-fff}.txt";
+            var path = Path.Combine(Paths.BepInExRootPath, filename);
+            File.WriteAllText(path, report.ToString(), Encoding.UTF8);
+            _logger.LogInfo($"Effect audit written to {path}");
+        }
+
+        private static void DescribeHand(VisEquipment equipment, string fieldName, string label, StringBuilder report)
+        {
+            var field = AccessTools.Field(typeof(VisEquipment), fieldName);
+            if (field == null)
+            {
+                report.AppendLine($"{label}: equipment field unavailable.");
+                return;
+            }
+            var item = field.GetValue(equipment) as GameObject;
+            if (item == null)
+            {
+                report.AppendLine($"{label}: empty.");
+                return;
+            }
+            report.AppendLine($"{label}: {item.name}");
+            Describe(item, report);
+        }
+
+        private static void DescribeCatalog(StringBuilder report)
+        {
+            var effects = new StringBuilder();
+            report.AppendLine("\n[Registered item prefabs] Component presence does not prove passive visibility.");
             foreach (var prefab in ObjectDB.instance.m_items)
             {
                 if (prefab == null || !prefab.TryGetComponent<ItemDrop>(out var item)) continue;
-                var effects = new StringBuilder();
+                effects.Clear();
                 Describe(prefab, effects);
                 if (effects.Length == 0) continue;
                 var token = item.m_itemData.m_shared.m_name;
@@ -42,14 +93,6 @@ namespace NoGlowDiagnostics
                 report.AppendLine($"\n[{prefab.name}] {label} ({token})");
                 report.Append(effects);
             }
-
-            report.AppendLine("\n[Local player equipment snapshot] Candidate effects can include unrelated player visuals.");
-            var equipment = Player.m_localPlayer.GetComponentInChildren<VisEquipment>(true);
-            if (equipment != null) Describe(equipment.gameObject, report);
-            var filename = $"NoGlowEffectAudit-{DateTime.Now:yyyyMMdd-HHmmss-fff}.txt";
-            var path = Path.Combine(Paths.BepInExRootPath, filename);
-            File.WriteAllText(path, report.ToString(), Encoding.UTF8);
-            Logger.LogInfo($"Effect audit written to {path}");
         }
 
         private static void Describe(GameObject root, StringBuilder report)
@@ -81,9 +124,8 @@ namespace NoGlowDiagnostics
             }
             foreach (var audio in root.GetComponentsInChildren<AudioSource>(true))
             {
-                if (!audio.loop) continue;
-                Line(root, audio, report, $"Looping audio clip={audio.clip?.name ?? "(none assigned)"} " +
-                    $"enabled={audio.enabled} playOnAwake={audio.playOnAwake} playing={audio.isPlaying}");
+                Line(root, audio, report, $"Audio clip={audio.clip?.name ?? "(none assigned)"} " +
+                    $"enabled={audio.enabled} muted={audio.mute} loop={audio.loop} playOnAwake={audio.playOnAwake} playing={audio.isPlaying}");
             }
         }
 

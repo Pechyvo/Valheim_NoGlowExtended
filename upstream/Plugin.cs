@@ -7,7 +7,7 @@ using UnityEngine.Rendering;
 
 namespace Pechyvo.NoGlowExpanded
 {
-    [BepInPlugin(PluginInfo.PluginGUID, PluginInfo.PluginName, PluginInfo.PluginSemanticVersion)]
+    [BepInPlugin(PluginInfo.PluginGUID, PluginInfo.PluginName + " - Global Settings", PluginInfo.PluginSemanticVersion)]
     [BepInDependency(Jotunn.Main.ModGuid, BepInDependency.DependencyFlags.HardDependency)]
     [NetworkCompatibility(CompatibilityLevel.NotEnforced, VersionStrictness.None)]
     internal class Plugin : BaseUnityPlugin
@@ -44,6 +44,11 @@ namespace Pechyvo.NoGlowExpanded
             PrefabManager.OnVanillaPrefabsAvailable -= OnVanillaPrefabsAvailable;
             NoGlowExpanded.Shutdown();
             _harmony.UnpatchSelf();
+        }
+
+        private void Update()
+        {
+            if (NoGlowExpanded.VerboseLoggingEnabled) EffectAudit.Tick();
         }
 
         private static void OnVanillaPrefabsAvailable()
