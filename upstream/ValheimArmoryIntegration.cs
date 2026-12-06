@@ -10,7 +10,7 @@ using UnityEngine.Rendering;
 
 namespace Pechyvo.NoGlowExpanded
 {
-    [BepInPlugin(PluginInfo.PluginGUID + ".ValheimArmory", PluginInfo.PluginName + " - Valheim Armory", PluginInfo.PluginSemanticVersion)]
+    [BepInPlugin(PluginInfo.ValheimArmoryGUID, PluginInfo.PluginName + " - Valheim Armory", PluginInfo.PluginSemanticVersion)]
     [BepInDependency(PluginInfo.PluginGUID)]
     [BepInDependency(ArmoryGuid, BepInDependency.DependencyFlags.SoftDependency)]
     internal sealed partial class ValheimArmoryIntegration : BaseUnityPlugin
@@ -25,6 +25,7 @@ namespace Pechyvo.NoGlowExpanded
                 || !Chainloader.PluginInfos.TryGetValue(ArmoryGuid, out var armory)
                 || armory.Instance == null) return;
 
+            ConfigMigration.ImportLegacyConfig(Config, PluginInfo.ValheimArmoryGUID, Logger);
             ItemManager.OnItemsRegistered += RegisterGear;
         }
 

@@ -29,6 +29,7 @@ namespace Pechyvo.NoGlowExpanded
             _isInitialized = true;
 
             _harmony.PatchAll();
+            ConfigMigration.ImportLegacyConfig(Config, PluginInfo.PluginGUID, Logger);
             NoGlowExpanded.Bind(Config, Logger);
             PrefabManager.OnVanillaPrefabsAvailable += OnVanillaPrefabsAvailable;
         }

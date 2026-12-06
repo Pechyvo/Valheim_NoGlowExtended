@@ -14,6 +14,7 @@ namespace Pechyvo.NoGlowExpanded
             if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) return;
 
             var globalConfig = Chainloader.PluginInfos[PluginInfo.PluginGUID].Instance.Config;
+            ConfigMigration.ImportLegacyConfig(Config, PluginInfo.VanillaGearGUID, Logger);
             NoGlowExpanded.BindVanillaGear(Config, globalConfig, Logger);
         }
     }

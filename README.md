@@ -45,13 +45,13 @@ Press **F1** in ConfigurationManager. Set your preferences in **No Glow Expanded
 
 To hide refinement glow on specific items, leave the global toggle off and enter their prefab IDs in **Global Settings → Custom Prefabs → Hide refinement glow**. Re-equip held gear to apply a newly added ID.
 
-Re-equip gear or pick up and re-drop an item after changing its settings. Supported world objects can update in place. Without ConfigurationManager, close the game and edit `BepInEx/config/NoGlowExpanded.cfg` for global settings or `BepInEx/config/NoGlowExpanded.VanillaGear.cfg` for vanilla gear.
+Re-equip gear or pick up and re-drop an item after changing its settings. Supported world objects can update in place. Without ConfigurationManager, close the game and edit `BepInEx/config/Pechyvo.NoGlowExpanded.cfg` for global settings or `BepInEx/config/Pechyvo.NoGlowExpanded.VanillaGear.cfg` for vanilla gear.
 
 Open **Global Settings → Custom Prefabs** to enter comma-separated prefab IDs for each effect. Dedicated item settings generally take precedence.
 
 ## ValheimArmory
 
-No Glow Expanded includes optional support for [ValheimArmory by MidnightMods](https://thunderstore.io/c/valheim/p/MidnightMods/ValheimArmory/). With Armory installed, load into a world and open **F1 → No Glow Expanded - Valheim Armory**. Settings are grouped by biome and weapon type and use the global **Defaults**. Per-item overrides are saved in `BepInEx/config/NoGlowExpanded.ValheimArmory.cfg`.
+No Glow Expanded includes optional support for [ValheimArmory by MidnightMods](https://thunderstore.io/c/valheim/p/MidnightMods/ValheimArmory/). With Armory installed, load into a world and open **F1 → No Glow Expanded - Valheim Armory**. Settings are grouped by biome and weapon type and use the global **Defaults**. Per-item overrides are saved in `BepInEx/config/Pechyvo.NoGlowExpanded.ValheimArmory.cfg`.
 
 Only gear with a detected supported effect gets a row. To see why a prefab was skipped, enable **Advanced** and set **Debug → Logging level** to **Verbose** before loading into a world.
 

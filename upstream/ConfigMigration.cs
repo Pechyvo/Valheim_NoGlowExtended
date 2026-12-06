@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.IO;
 using System.Reflection;
 using BepInEx.Configuration;
 using BepInEx.Logging;
@@ -12,6 +13,28 @@ namespace Pechyvo.NoGlowExpanded
         internal const string Particles = "Hide particles";
         internal const string MaterialGlow = "Suppress material glow";
         internal const string DebugSection = "Debug";
+
+        internal static void ImportLegacyConfig(ConfigFile destination, string pluginGuid, ManualLogSource logger)
+        {
+            var oldGuid = PluginInfo.LegacyPluginGUID + pluginGuid.Substring(PluginInfo.PluginGUID.Length);
+            var path = Path.Combine(Path.GetDirectoryName(destination.ConfigFilePath)!, oldGuid + ".cfg");
+            if (!File.Exists(path)) return;
+
+            var marker = new ConfigDefinition("Migration", "Imported legacy plugin ID");
+            if (GetUnboundValues(destination) is not { } target)
+            {
+                logger.LogWarning($"Could not import {oldGuid}.cfg.");
+                return;
+            }
+            if (target.ContainsKey(marker)) return;
+
+            var legacy = new ConfigFile(path, false);
+            if (GetUnboundValues(legacy) is not { } values) return;
+            foreach (var entry in values)
+                target.TryAdd(entry.Key, entry.Value);
+            target[marker] = "true";
+            destination.Save();
+        }
 
         internal static void MigrateGlobalSettings(ConfigFile config, ManualLogSource logger)
         {
