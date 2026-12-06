@@ -1,13 +1,28 @@
-bin/
-obj/
-.vs/
-.dotnet/
-.roslyn/
-.sdk-state/
-*.user
+# Build outputs and release packages
+/bin/
+/obj/
+/dist/
 *.dll
 *.pdb
 *.zip
+
+# Local tool caches
+/.dotnet/
+/.roslyn/
+/.sdk-state/
+
+# IDE settings
+/.vs/
+/.idea/
+/.vscode/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Local mod configuration
 *.cfg
+
+# No Glow Expanded
 NoGlowEffectAudit-*.txt
-NoGlowExpanded.local.props
+/NoGlowExpanded.local.props
